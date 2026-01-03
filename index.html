@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>75 Hard Elite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+        .task-checkbox:checked + label {
+            background-color: #10b981;
+            transform: scale(0.98);
+        }
+        .burn-effect {
+            box-shadow: 0 0 20px rgba(244, 63, 94, 0.3);
+        }
+        input[type="text"] {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            outline: none;
+        }
+        input[type="text"]:focus {
+            border-bottom-color: #3b82f6;
+        }
+        /* Custom scrollbar for mobile */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+    </style>
+</head>
+<body class="p-4 pb-32">
+
+    <!-- Header & Level -->
+    <header class="flex justify-between items-center mb-6 mt-2">
+        <div>
+            <h1 class="text-2xl font-800 tracking-tight text-white uppercase">Day <span id="day-count">1</span></h1>
+            <p id="phase-label" class="text-[10px] text-emerald-400 uppercase tracking-[0.2em] font-bold">Foundation Phase</p>
+        </div>
+        <div class="text-right">
+            <div id="level-badge" class="bg-indigo-600 px-3 py-1 rounded-full text-[10px] font-black shadow-lg uppercase">LVL 1: NOVICE</div>
+        </div>
+    </header>
+
+    <!-- Progress Dashboard -->
+    <div class="glass-card rounded-3xl p-6 mb-6 flex items-center justify-between shadow-2xl">
+        <div class="relative w-24 h-24">
+            <svg class="w-full h-full">
+                <circle class="text-slate-800" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48"/>
+                <circle id="progress-circle" class="text-emerald-500 progress-ring-circle" stroke-width="8" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48"/>
+            </svg>
+            <div class="absolute inset-0 flex items-center justify-center font-black text-xl">
+                <span id="percent-text">0</span>%
+            </div>
+        </div>
+        <div class="flex-1 ml-6">
+            <h2 class="text-sm font-bold text-slate-400 uppercase tracking-tighter">Current Momentum</h2>
+            <div id="streak-dots" class="flex gap-1 mt-1">
+                <!-- Dots for the week -->
+            </div>
+            <p class="text-xs text-slate-500 mt-3 italic" id="motivational-quote">"Don't stop when you're tired. Stop when you're done."</p>
+        </div>
+    </div>
+
+    <!-- Task List Header -->
+    <div class="flex justify-between items-center mb-4 px-2">
+        <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-500">The Daily Requirements</h3>
+        <button id="edit-mode-btn" onclick="toggleEditMode()" class="text-[11px] font-bold text-blue-400 uppercase tracking-widest bg-blue-400/10 px-3 py-1 rounded-lg">Edit</button>
+    </div>
+
+    <!-- Task List -->
+    <div class="space-y-3 mb-8" id="task-container">
+        <!-- Tasks will be injected here -->
+    </div>
+
+    <!-- Add Task Button (Only visible in edit mode) -->
+    <div id="add-task-container" class="hidden mb-8">
+        <button onclick="addNewTask()" class="w-full py-4 border-2 border-dashed border-slate-700 rounded-2xl text-slate-500 font-bold hover:border-slate-500 hover:text-slate-400 transition-all">
+            + Add New Requirement
+        </button>
+    </div>
+
+    <!-- Action Bar -->
+    <div id="action-bar" class="fixed bottom-6 left-4 right-4 z-40">
+        <button id="complete-day-btn" class="w-full py-5 bg-slate-800 text-slate-500 rounded-2xl font-black text-lg shadow-2xl transition-all duration-300 opacity-50 cursor-not-allowed uppercase tracking-widest" disabled>
+            Lock In Day <span id="btn-day-num">1</span>
+        </button>
+    </div>
+
+    <!-- Utility Tools -->
+    <div class="text-center mt-20 space-y-6 mb-12">
+        <div class="h-[1px] bg-slate-800 w-full mb-6"></div>
+        <button id="copy-code-btn" onclick="copyEntireCode()" class="block w-full text-blue-500 text-[10px] uppercase tracking-widest font-bold opacity-60">
+            📋 Update App Source Code
+        </button>
+        <button onclick="resetProgress()" class="block w-full text-rose-900 text-[10px] uppercase tracking-widest font-bold opacity-40">
+            Hard Reset Journey
+        </button>
+    </header>
+
+    <script>
+        const DEFAULT_TASKS = [
+            { id: 'diet', label: 'Follow Diet', icon: '🥗' },
+            { id: 'workout1', label: 'Workout 1 (45m)', icon: '🏃' },
+            { id: 'workout2', label: 'Workout 2 (Outdoor)', icon: '🌲' },
+            { id: 'water', label: '1 Gallon Water', icon: '💧' },
+            { id: 'read', label: 'Read 10 Pages', icon: '📖' },
+            { id: 'photo', label: 'Progress Photo', icon: '📸' }
+        ];
+
+        let gameState = {
+            currentDay: 1,
+            completedTasks: [],
+            history: [],
+            customTasks: [...DEFAULT_TASKS]
+        };
+
+        let isEditMode = false;
+
+        function init() {
+            const saved = localStorage.getItem('75hard_state_v2'); // New version key to avoid old bugs
+            if (saved) {
+                gameState = JSON.parse(saved);
+            }
+            
+            renderTasks();
+            updateUI();
+            renderStreak();
+        }
+
+        function toggleEditMode() {
+            isEditMode = !isEditMode;
+            const btn = document.getElementById('edit-mode-btn');
+            const addBtn = document.getElementById('add-task-container');
+            const actionBar = document.getElementById('action-bar');
+
+            if (isEditMode) {
+                btn.innerText = "Save Changes";
+                btn.classList.replace('text-blue-400', 'text-emerald-400');
+                btn.classList.replace('bg-blue-400/10', 'bg-emerald-400/10');
+                addBtn.classList.remove('hidden');
+                actionBar.classList.add('hidden');
+            } else {
+                btn.innerText = "Edit";
+                btn.classList.replace('text-emerald-400', 'text-blue-400');
+                btn.classList.replace('bg-emerald-400/10', 'bg-blue-400/10');
+                addBtn.classList.add('hidden');
+                actionBar.classList.remove('hidden');
+                save();
+            }
+            renderTasks();
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('task-container');
+            container.innerHTML = gameState.customTasks.map((task, index) => {
+                if (isEditMode) {
+                    return `
+                        <div class="glass-card flex items-center w-full p-4 rounded-2xl border-blue-500/30">
+                            <input type="text" value="${task.icon}" class="w-8 text-xl mr-2 text-center" 
+                                onchange="updateTask(${index}, 'icon', this.value)">
+                            <input type="text" value="${task.label}" class="flex-1 font-semibold text-white text-sm" 
+                                onchange="updateTask(${index}, 'label', this.value)">
+                            <button onclick="removeTask(${index})" class="ml-2 text-rose-500 font-bold px-2 text-lg">✕</button>
+                        </div>
+                    `;
+                }
+
+                const isChecked = gameState.completedTasks.includes(task.id);
+                return `
+                    <div class="flex items-center">
+                        <input type="checkbox" id="${task.id}" class="hidden task-checkbox" 
+                            ${isChecked ? 'checked' : ''}
+                            onchange="toggleTask('${task.id}')">
+                        <label for="${task.id}" class="glass-card flex items-center w-full p-5 rounded-2xl cursor-pointer transition-all duration-200 active:scale-95 shadow-lg">
+                            <span class="text-2xl mr-4">${task.icon}</span>
+                            <span class="flex-1 font-bold text-sm tracking-tight">${task.label}</span>
+                            <div class="w-7 h-7 border-2 ${isChecked ? 'border-emerald-500 bg-emerald-500' : 'border-slate-700'} rounded-full flex items-center justify-center transition-colors">
+                                ${isChecked ? '<span class="text-white text-xs font-black">✓</span>' : ''}
+                            </div>
+                        </label>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderStreak() {
+            const container = document.getElementById('streak-dots');
+            container.innerHTML = '';
+            for(let i=0; i<7; i++) {
+                const dot = document.createElement('div');
+                dot.className = `h-1.5 w-4 rounded-full ${i < (gameState.currentDay % 7) ? 'bg-emerald-500' : 'bg-slate-800'}`;
+                container.appendChild(dot);
+            }
+        }
+
+        function updateTask(index, field, value) {
+            gameState.customTasks[index][field] = value;
+            save();
+        }
+
+        function removeTask(index) {
+            const taskId = gameState.customTasks[index].id;
+            gameState.customTasks.splice(index, 1);
+            gameState.completedTasks = gameState.completedTasks.filter(id => id !== taskId);
+            renderTasks();
+            updateUI();
+            save();
+        }
+
+        function addNewTask() {
+            const newId = 'task_' + Date.now();
+            gameState.customTasks.push({ id: newId, label: 'New Requirement', icon: '⚡' });
+            renderTasks();
+            save();
+        }
+
+        function toggleTask(id) {
+            const index = gameState.completedTasks.indexOf(id);
+            if (index > -1) {
+                gameState.completedTasks.splice(index, 1);
+            } else {
+                gameState.completedTasks.push(id);
+                vibrate(50);
+            }
+            save();
+            updateUI();
+            renderTasks();
+        }
+
+        function updateUI() {
+            const totalTasks = gameState.customTasks.length;
+            const progress = totalTasks > 0 ? (gameState.completedTasks.length / totalTasks) : 0;
+            const offset = 251.2 - (progress * 251.2);
+            
+            document.getElementById('progress-circle').style.strokeDashoffset = offset;
+            document.getElementById('percent-text').innerText = Math.round(progress * 100);
+            document.getElementById('day-count').innerText = gameState.currentDay;
+            document.getElementById('btn-day-num').innerText = gameState.currentDay;
+
+            const levelBadge = document.getElementById('level-badge');
+            if (gameState.currentDay < 10) { levelBadge.innerText = 'LVL 1: NOVICE'; levelBadge.className = 'bg-slate-700 px-3 py-1 rounded-full text-[10px] font-black'; }
+            else if (gameState.currentDay < 25) { levelBadge.innerText = 'LVL 2: WARRIOR'; levelBadge.className = 'bg-blue-600 px-3 py-1 rounded-full text-[10px] font-black'; }
+            else if (gameState.currentDay < 50) { levelBadge.innerText = 'LVL 3: ELITE'; levelBadge.className = 'bg-purple-600 px-3 py-1 rounded-full text-[10px] font-black'; }
+            else { levelBadge.innerText = 'LVL 4: UNSTOPPABLE'; levelBadge.className = 'bg-rose-600 px-3 py-1 rounded-full text-[10px] font-black burn-effect'; }
+
+            const btn = document.getElementById('complete-day-btn');
+            if (totalTasks > 0 && gameState.completedTasks.length === totalTasks) {
+                btn.disabled = false;
+                btn.classList.remove('bg-slate-800', 'text-slate-500', 'opacity-50', 'cursor-not-allowed');
+                btn.classList.add('bg-emerald-500', 'text-white', 'burn-effect', 'scale-[1.02]');
+                btn.innerText = "COMPLETE DAY " + gameState.currentDay;
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-slate-800', 'text-slate-500', 'opacity-50', 'cursor-not-allowed');
+                btn.classList.remove('bg-emerald-500', 'text-white', 'burn-effect', 'scale-[1.02]');
+                btn.innerText = totalTasks === 0 ? "ADD TASKS FIRST" : "LOCKED (" + gameState.completedTasks.length + "/" + totalTasks + ")";
+            }
+        }
+
+        document.getElementById('complete-day-btn').addEventListener('click', () => {
+            gameState.history.push({ day: gameState.currentDay, date: new Date().toLocaleDateString() });
+            gameState.currentDay++;
+            gameState.completedTasks = [];
+            vibrate([100, 50, 100]);
+            save();
+            renderTasks();
+            updateUI();
+            renderStreak();
+            showSuccessModal();
+        });
+
+        function showSuccessModal() {
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md';
+            overlay.innerHTML = `
+                <div class="glass-card p-10 rounded-[40px] text-center shadow-2xl border-emerald-500/50">
+                    <div class="text-7xl mb-6">🌋</div>
+                    <h2 class="text-4xl font-black mb-2 tracking-tighter italic">UNSTOPPABLE</h2>
+                    <p class="text-slate-400 mb-8 font-medium">Day ${gameState.currentDay - 1} is in the books.</p>
+                    <button onclick="this.parentElement.parentElement.remove()" class="w-full py-4 bg-emerald-500 text-white font-black rounded-2xl active:scale-95 transition-transform shadow-xl">CONTINUE THE GRIND</button>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        function save() {
+            localStorage.setItem('75hard_state_v2', JSON.stringify(gameState));
+        }
+
+        function resetProgress() {
+            if (confirm("WARNING: This will delete ALL progress. Are you sure?")) {
+                localStorage.removeItem('75hard_state_v2');
+                location.reload();
+            }
+        }
+
+        function copyEntireCode() {
+            const code = document.documentElement.outerHTML;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            const btn = document.getElementById('copy-code-btn');
+            btn.innerText = "✅ COPIED! SAVE TO GIST/NOTEPAD";
+            setTimeout(() => btn.innerText = "📋 Update App Source Code", 3000);
+        }
+
+        function vibrate(pattern) {
+            if (navigator.vibrate) navigator.vibrate(pattern);
+        }
+
+        init();
+    </script>
+</body>
+</html>
